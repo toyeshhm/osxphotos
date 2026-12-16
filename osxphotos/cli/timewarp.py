@@ -683,6 +683,11 @@ def timewarp_cli(
                 )
         for photo in photos:
             set_crash_data("photo", f"{photo.uuid} {photo.filename}")
+            if not photocomp.db.get_photo(photo.uuid).path:
+                echo_error(
+                    f"[warning]Cannot read EXIF data for [filename]{photo.filename}[/] ([uuid]{photo.uuid}[/]): "
+                    "original file is missing (it may be in iCloud and not downloaded to this Mac)[/]"
+                )
             diff_results = photocomp.timewarp_compare_exif(photo, plain)
 
             if not plain:
@@ -736,6 +741,11 @@ def timewarp_cli(
         )
         for photo in photos:
             set_crash_data("photo", f"{photo.uuid} {photo.filename}")
+            if (pull_exif or push_exif) and not exif_updater.get_photo_path(photo):
+                echo_error(
+                    f"[warning]Skipping EXIF update for [filename]{photo.filename}[/] ([uuid]{photo.uuid}[/]): "
+                    "original file is missing (it may be in iCloud and not downloaded to this Mac)[/]"
+                )
             if reset:
                 reset_photo_date_time_(photo)
             if parse_date:

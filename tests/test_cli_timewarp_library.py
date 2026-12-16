@@ -1,5 +1,8 @@
 """Test Timewarp library forwarding without opening or modifying a Photos library."""
 
+import datetime
+import pathlib
+import shutil
 from importlib import import_module
 
 import pytest
@@ -58,3 +61,31 @@ def test_timezone_reads_creation_date_from_requested_library(mocker, library_arg
     assert result.exit_code == 0, result.output
     date_lookup.assert_called_once_with(photo, library)
     updater.return_value.update_photo.assert_called_once_with(photo)
+
+
+@pytest.mark.parametrize("option", ["--compare-exif", "--pull-exif", "--push-exif"])
+def test_exif_options_warn_when_original_is_missing(mocker, tmp_path, option):
+    # copy the fixture database so it is never opened in place
+    library = tmp_path / "Test-13.0.0.photoslibrary"
+    shutil.copytree(
+        pathlib.Path(__file__).parent / "Test-13.0.0.photoslibrary" / "database",
+        library / "database",
+    )
+    # IMG_2000.JPG is in the library but its original is not on disk
+    photo = mocker.Mock(
+        uuid="8E1D7BC9-9321-44F9-8CFB-4083F6B9232A",
+        filename="IMG_2000.JPG",
+        date=datetime.datetime(2020, 1, 1, 12, 0, 0),
+    )
+    mocker.patch.object(
+        timewarp_module, "get_photos_for_processing", return_value=[photo]
+    )
+
+    result = CliRunner().invoke(
+        timewarp_module.timewarp,
+        [option, "--force", "--plain", "--library", str(library)],
+    )
+
+    assert result.exit_code == 0, result.output
+    assert "IMG_2000.JPG" in result.output
+    assert "original file is missing" in result.output
